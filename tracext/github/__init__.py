@@ -668,7 +668,8 @@ class GitHubGroupsProvider(GitHubMixin, Component):
         try:
             has_next = True
             while has_next:
-                req = requests.get(formatted_url, auth=(self.username, access_token))
+                req = requests.get(formatted_url, auth=(self.username, access_token),
+                                   timeout=30)
                 if req.status_code != 200:
                     try:
                         message = req.json()['message']
@@ -681,7 +682,8 @@ class GitHubGroupsProvider(GitHubMixin, Component):
                 has_next = 'next' in req.links
                 if has_next:
                     formatted_url = req.links['next']['url']
-        except requests.exceptions.ConnectionError as rce:
+        except (requests.exceptions.ConnectionError,
+                requests.exceptions.Timeout) as rce:
             self.log.error("Exception while communicating with GitHub API at {}: {}".format( # pylint: disable=no-member
                 formatted_url, rce))
             return None
