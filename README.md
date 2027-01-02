@@ -132,15 +132,30 @@ installation instructions correctly and
 [search Trac's logs](https://trac.edgewall.org/wiki/TracTroubleshooting#ChecktheLogs)
 for errors.
 
+Configure a shared webhook secret in `trac.ini`:
+
+    [github]
+    webhook_secret = <shared secret>
+
+Set the same secret in GitHub's webhook settings. Without a configured secret,
+the endpoint accepts unsigned requests. See [securing webhooks](#group-synchronization)
+for secret generation and alternative ways to store the secret.
+
 Now go to your project's settings page on GitHub. In the "Webhooks & Services"
 tab, click "Add webhook". Put the URL of the endpoint in the "Payload URL"
-field and set the "Content type" to `application/json`. Click "Add webhook".
+field, set the "Content type" to `application/json`, and enter the shared
+secret in the "Secret" field. Click "Add webhook".
 
 If you click on the webhook you just created, at the bottom of the page, you
 should see that a "ping" payload was successufully delivered to Trac
 
 Optionally, you can run additional actions every time GitHub triggers a webhook
 by placing a custom executable script at `<project>.git/hooks/trac-github-update`.
+The script runs as the Trac web server user and receives the webhook payload on
+standard input. Install only trusted scripts, restrict write access to the
+repository and hook directory to trusted accounts, and treat payload contents
+as untrusted data in scripts. Anyone who can replace the hook can execute code
+as the web server user when it runs.
 
 ### Authentication
 
