@@ -31,8 +31,12 @@ import urlparse
 from lxml import html
 
 from trac.env import Environment
+from trac.test import EnvironmentStub
 from trac.ticket.model import Ticket
 from trac.util.translation import _
+from trac.versioncontrol.web_ui.changeset import ChangesetModule
+
+from tracext.github import GitHubBrowser
 
 import requests
 
@@ -305,6 +309,37 @@ class TracGitHubTests(unittest.TestCase):
         url = (URL + '/github/' + reponame) if reponame else URL + '/github'
         request = urllib2.Request(url, json.dumps(payload), HEADERS)
         return urllib2.urlopen(request)
+
+
+class GitHubBrowserTimelineUnitTests(unittest.TestCase):
+
+    def setUp(self):
+        self.env = EnvironmentStub(enable=['tracext.github.*'])
+        self.browser = GitHubBrowser(self.env)
+        self.original_events = ChangesetModule.get_timeline_events
+
+    def tearDown(self):
+        ChangesetModule.get_timeline_events = self.original_events
+        self.env.shutdown()
+
+    def test_unexpected_event_is_rejected(self):
+        ChangesetModule.get_timeline_events = lambda *args: iter([
+            ('ticket', None, None, ([], False, 0))
+        ])
+        with self.assertRaisesRegexp(AssertionError, 'Expected a changeset timeline event'):
+            list(self.browser.get_timeline_events(None, None, None, []))
+
+    def test_changeset_event_is_preserved(self):
+        class Changeset(object):
+            date = 'date'
+            author = 'author'
+
+        changeset = Changeset()
+        event = ('changeset', 'date', 'author',
+                 ([(changeset, 'resource', ['repo'])], False, 0))
+        ChangesetModule.get_timeline_events = lambda *args: iter([event])
+        self.assertEqual(list(self.browser.get_timeline_events(None, None, None, [])),
+                         [event])
 
 
 class GitHubBrowserTests(TracGitHubTests):
